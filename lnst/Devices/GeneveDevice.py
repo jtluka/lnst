@@ -10,9 +10,30 @@ __author__ = """
 jtluka@redhat.com (Jan Tluka)
 """
 
+from pyroute2.netlink import nla
+from pyroute2.netlink.rtnl.ifinfmsg.plugins.geneve import geneve as GeneveNla
+
 from lnst.Common.DeviceError import DeviceConfigError
 from lnst.Common.IpAddress import ipaddress, Ip4Address
 from lnst.Devices.SoftDevice import SoftDevice
+
+
+class _GenevePortRange(nla):
+    fields = (("low", ">H"), ("high", ">H"))
+
+    def encode(self):
+        # accept (low, high) since SoftDevice treats dict values as nested attrs
+        self["low"], self["high"] = self.value
+        nla.encode(self)
+
+
+# pyroute2 lacks IFLA_GENEVE_PORT_RANGE; nla_map is compiled lazily on first use
+if not any(attr[0] == "IFLA_GENEVE_PORT_RANGE" for attr in GeneveNla.nla_map):
+    GeneveNla.nla_map = GeneveNla.nla_map + (
+        ("IFLA_GENEVE_PORT_RANGE", "port_range"),
+    )
+    GeneveNla.port_range = _GenevePortRange
+    GeneveNla._nlmsg_base__compiled_nla = False
 
 class GeneveDevice(SoftDevice):
     _name_template = "t_gnv"
@@ -63,6 +84,23 @@ class GeneveDevice(SoftDevice):
     @dst_port.setter
     def dst_port(self, val):
         self._set_linkinfo_data_attr("IFLA_GENEVE_PORT", int(val))
+        self._nl_link_sync("set")
+
+    @property
+    def src_port(self):
+        port_range = self._get_linkinfo_data_attr("IFLA_GENEVE_PORT_RANGE")
+        if port_range is None:
+            return None
+        return (port_range["low"], port_range["high"])
+
+    @src_port.setter
+    def src_port(self, val):
+        low, high = (int(port) for port in val)
+        if not 1 <= low <= high <= 65535:
+            raise DeviceConfigError(
+                "Invalid source port range, must be 1-65535 with low <= high."
+            )
+        self._set_linkinfo_data_attr("IFLA_GENEVE_PORT_RANGE", (low, high))
         self._nl_link_sync("set")
 
     @property
