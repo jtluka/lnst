@@ -113,8 +113,8 @@ class GeneveTunnelRecipe(
         a_ip6 = Ip6Address("fee0::10/64")
         b_ip6 = Ip6Address("fee0::20/64")
 
-        m1.gnv_tunnel = GeneveDevice(remote=endpoint2_ip, id=1234)
-        m2.gnv_tunnel = GeneveDevice(remote=endpoint1_ip, id=1234)
+        m1.gnv_tunnel = GeneveDevice(remote=endpoint2_ip, id=1234, src_port=(50000, 65000))
+        m2.gnv_tunnel = GeneveDevice(remote=endpoint1_ip, id=1234, src_port=(50000, 65000))
 
         # A
         m1.gnv_tunnel.mtu = 1400
