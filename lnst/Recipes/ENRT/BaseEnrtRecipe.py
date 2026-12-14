@@ -366,8 +366,15 @@ class BaseEnrtRecipe(
         :any:`generate_perf_configurations` method, then uses the PerfRecipe
         methods to execute, report and evaluate the results.
         """
+
         for perf_config in self.generate_perf_configurations(recipe_config):
+            for host in self.matched:
+                # On host1 after setup, capture grep . /sys/class/net/ens5f0np0/queues/tx-*/xps_cpus and cat /proc/interrupts | grep b1:00.0.
+                host.run(f"grep . /sys/class/net/{host.eth0.name}/queues/tx-*/xps_cpus")
+                host.run(f"cat /proc/interrupts | grep {host.eth0.bus_info}")
+
             result = self.perf_test(perf_config)
+
             self.perf_report_and_evaluate(result)
 
     def generate_ping_configurations(self, config):

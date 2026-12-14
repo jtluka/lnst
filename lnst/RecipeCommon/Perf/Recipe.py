@@ -159,7 +159,21 @@ class Recipe(
 
         try:
             for i in range(recipe_conf.iterations):
+                # Before and after each iteration, capture ethtool -S ens5f0np0 | grep -E 'tx[0-9]+_(stopped|wake|timeout|recover|xmit_more)|ch[0-9]+_(eq_rearm|events)'.
+                for host in self.matched:
+                    host.run(f"ethtool -S {host.eth0.name} | grep -E 'tx[0-9]+_(stopped|wake|timeout|recover|xmit_more)|ch[0-9]+_(eq_rearm|events)'")
+                    # Before the run, capture devlink health show pci/0000:b1:00.0 reporter tx. Afterwards, capture devlink health diagnose and devlink health dump show. The tx reporter's error and recover counts confirm what recovery did.
+                    host.run(f"devlink health show pci/{host.eth0.bus_info}/65535 reporter tx")
+                    host.run(f"devlink health dump clear pci/{host.eth0.bus_info}/65535 reporter tx")
+
                 self.perf_test_iteration(recipe_conf, results)
+
+                for host in self.matched:
+                    host.run(f"ethtool -S {host.eth0.name} | grep -E 'tx[0-9]+_(stopped|wake|timeout|recover|xmit_more)|ch[0-9]+_(eq_rearm|events)'")
+                    host.run(f"devlink health diagnose pci/{host.eth0.bus_info}/65535 reporter tx")
+                    host.run(f"devlink health show pci/{host.eth0.bus_info}/65535 reporter tx")
+                    host.run(f"devlink health dump show pci/{host.eth0.bus_info}/65535 reporter tx")
+
         finally:
             self.remove_perf_test_tweak(recipe_conf)
 
