@@ -223,11 +223,12 @@ class BaseEnrtRecipe(
     def _test_wide_context(self):
         config = EnrtConfiguration()
         try:
-            config = self.test_wide_configuration(config)
+            self._test_wide_config = config = self.test_wide_configuration(config)
             self.describe_test_wide_configuration(config)
             yield config
         finally:
             self.test_wide_deconfiguration(config)
+            del self._test_wide_config
 
     def test_wide_configuration(self, config):
         """Collaboratively builds an :any:`EnrtConfiguration` object
