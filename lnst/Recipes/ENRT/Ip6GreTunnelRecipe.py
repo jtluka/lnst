@@ -144,34 +144,29 @@ class Ip6GreTunnelRecipe(
         carrier addresses and grep patterns to match the ICMP or ICMP6 echo
         requests encapsulated by IP6GRE.
         """
-        ip_filter = {"family": AF_INET6, "is_link_local": False}
-        m1_carrier = self.matched.host1.eth0
-        m2_carrier = self.matched.host2.eth0
-        m1_carrier_ip = m1_carrier.ips_filter(**ip_filter)[0]
-        m2_carrier_ip = m2_carrier.ips_filter(**ip_filter)[0]
 
         ip1 = ping_config.client_bind
         ip2 = ping_config.destination_address
 
         pa_kwargs = {}
-        pa_kwargs["p_filter"] = f"ip6 src {m1_carrier_ip} and ip6 dst {m2_carrier_ip}"
+        pa_kwargs["p_filter"] = self._carrier_layer_pfilter("ip6")
 
         if isinstance(ip2, Ip4Address):
-            pat1 = r"{} > {}:( DSTOPT)? GREv0, .* IP {} > {}: ICMP echo request".format(
-                m1_carrier_ip, m2_carrier_ip, ip1, ip2
+            pat1 = r".*:( DSTOPT)? GREv0, .* IP {} > {}: ICMP echo request".format(
+                ip1, ip2
             )
-            pat2 = r"{} > {}:( DSTOPT)? GREv0 \| {} > {}: ICMP echo request".format(
-                m1_carrier_ip, m2_carrier_ip, ip1, ip2
+            pat2 = r".*:( DSTOPT)? GREv0 \| {} > {}: ICMP echo request".format(
+                ip1, ip2
             )
             grep_pattern = [r"({})|({})".format(pat1, pat2)]
         elif isinstance(ip2, Ip6Address):
             pat1 = (
-                r"{} > {}:( DSTOPT)? GREv0, .* IP6 {} > {}: ICMP6, echo request".format(
-                    m1_carrier_ip, m2_carrier_ip, ip1, ip2
+                r".*:( DSTOPT)? GREv0, .* IP6 {} > {}: ICMP6, echo request".format(
+                    ip1, ip2
                 )
             )
-            pat2 = r"{} > {}:( DSTOPT)? GREv0 \| {} > {}: ICMP6, echo request".format(
-                m1_carrier_ip, m2_carrier_ip, ip1, ip2
+            pat2 = r".*:( DSTOPT)? GREv0 \| {} > {}: ICMP6, echo request".format(
+                ip1, ip2
             )
             grep_pattern = [r"({})|({})".format(pat1, pat2)]
         else:
@@ -182,7 +177,7 @@ class Ip6GreTunnelRecipe(
         if ping_config.count:
             pa_kwargs["p_min"] = ping_config.count
         m2 = ping_config.destination
-        pa_config = PacketAssertConf(m2, m2_carrier, **pa_kwargs)
+        pa_config = PacketAssertConf(m2, self._test_wide_config.tunnel_endpoints[1], **pa_kwargs)
 
         return pa_config
 
