@@ -7,6 +7,11 @@ from lnst.Recipes.ENRT.BaremetalEnrtRecipe import BaremetalEnrtRecipe
 from lnst.RecipeCommon.PacketAssert import PacketAssertTestAndEvaluate
 from lnst.Recipes.ENRT.BaseEnrtRecipe import EnrtConfiguration
 
+from lnst.Controller.Recipe import RecipeError
+from lnst.Common.IpAddress import (
+    AF_INET,
+    AF_INET6,
+)
 
 class BaseTunnelRecipe(
     PacketAssertTestAndEvaluate,
@@ -156,6 +161,25 @@ class BaseTunnelRecipe(
         :rtype: :any:`PacketAssertConf`
         """
         raise NotImplementedError
+
+    def _carrier_layer_pfilter(self, ip_version: str):
+        """
+        Helper method that derived tests can use to generate a tcpdump
+        pfilter based on the tunnel endpoints addresses.
+        """
+        if ip_version == "ip":
+            ip_filter = {"family": AF_INET}
+        elif ip_version == "ip6":
+            ip_filter = {"family": AF_INET6, "is_link_local": False}
+        else:
+            raise RecipeError(f"Unknown ip_version={ip_version} for BaseTunnelRecipe")
+
+        m1_carrier, m2_carrier = self._test_wide_config.tunnel_endpoints
+        m1_carrier_ip = m1_carrier.ips_filter(**ip_filter)[0]
+        m2_carrier_ip = m2_carrier.ips_filter(**ip_filter)[0]
+
+        return f"{ip_version} src {m1_carrier_ip} and {ip_version} dst {m2_carrier_ip}"
+
 
     def generate_perf_endpoints(self, config: EnrtConfiguration) -> list[Collection[EndpointPair[IPEndpoint]]]:
         """
